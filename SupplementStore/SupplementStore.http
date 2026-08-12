@@ -1,0 +1,6 @@
+@SupplementStore_HostAddress = http://localhost:5110
+
+GET {{SupplementStore_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,26 @@
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+.vs/
+*.user
+*.suo
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.nupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+project.lock.json
+artifacts/
+.mimocode/
+.env
+
+
+# Local files
+4096
+
+# Local application configuration / secrets
+SupplementStore/appsettings.json
+SupplementStore/appsettings.Development.json

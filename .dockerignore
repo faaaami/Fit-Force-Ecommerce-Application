@@ -1,0 +1,8 @@
+.vs/
+**/bin/
+**/obj/
+**/*.user
+.mimocode/
+.git/
+DockerFile.txt
+docker-compose.yml
