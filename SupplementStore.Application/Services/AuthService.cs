@@ -2,6 +2,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Auth;
 using SupplementStore.Application.Interfaces.Repositories;
@@ -18,6 +19,7 @@ public class AuthService : IAuthService
     private readonly IPasswordHasher _passwordHasher;
     private readonly IEmailService _emailService;
     private readonly string _resetPasswordUrl;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         IUserRepository userRepository,
@@ -25,13 +27,15 @@ public class AuthService : IAuthService
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
         IEmailService emailService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ILogger<AuthService> logger)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
         _emailService = emailService;
+        _logger = logger;
         _resetPasswordUrl =
             configuration["Frontend:ResetPasswordUrl"]
             ?? "http://localhost:5173/reset-password";
@@ -204,15 +208,24 @@ public class AuthService : IAuthService
         var resetLink =
             $"{_resetPasswordUrl}?token={rawToken}";
 
-        await _emailService.SendEmailAsync(
-            user.Email,
-            "Reset Password",
-            $@"
-            <h2>Password Reset</h2>
-            <p>Click below link to reset your password:</p>
-            <a href='{resetLink}'>Reset Password</a>
-            <p>This link expires in 30 minutes.</p>
-            ");
+        // Always respond the same way whether or not the account exists:
+        // a failed email must not turn into an error that reveals the account.
+        try
+        {
+            await _emailService.SendEmailAsync(
+                user.Email,
+                "Reset Password",
+                $@"
+                <h2>Password Reset</h2>
+                <p>Click below link to reset your password:</p>
+                <a href='{resetLink}'>Reset Password</a>
+                <p>This link expires in 30 minutes.</p>
+                ");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send password reset email");
+        }
     }
     public async Task<AuthResult?> RefreshTokenAsync(
     string refreshToken)
