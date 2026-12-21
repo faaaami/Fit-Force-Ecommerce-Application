@@ -29,6 +29,8 @@ public class AppDbContext : DbContext
     public DbSet<Review> Reviews { get; set; }
     public DbSet<Coupon> Coupons { get; set; }
     public DbSet<OrderStatusHistory> OrderStatusHistory { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
+    public DbSet<Announcement> Announcements { get; set; }
 
 
 
@@ -95,6 +97,24 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<User>()
             .HasIndex(x => x.Email)
             .IsUnique();
+
+        modelBuilder.Entity<Notification>(e =>
+        {
+            e.Property(x => x.Audience).HasMaxLength(20);
+            e.Property(x => x.Type).HasMaxLength(50);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Message).HasMaxLength(2000);
+            e.Property(x => x.Link).HasMaxLength(300);
+            e.HasIndex(x => new { x.UserId, x.Audience, x.IsRead });
+        });
+
+        modelBuilder.Entity<Announcement>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Message).HasMaxLength(2000);
+            e.Property(x => x.Link).HasMaxLength(300);
+            e.Property(x => x.SentBy).HasMaxLength(200);
+        });
 
         // Order -> Address
         modelBuilder.Entity<Order>()

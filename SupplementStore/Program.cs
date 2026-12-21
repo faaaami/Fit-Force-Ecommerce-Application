@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SupplementStore.API.Extensions;
+using SupplementStore.API.Realtime;
+using SupplementStore.Application.Interfaces.Services;
 using SupplementStore.Application.DependencyInjection;
 using SupplementStore.Application.DTOs.Email;
 using SupplementStore.Application.Interfaces.Repositories;
@@ -127,6 +129,20 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Browsers can't send an Authorization header when opening a SignalR socket,
+        // so the hub reads the token from the query string instead.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    context.Token = token;
+
+                return System.Threading.Tasks.Task.CompletedTask;
+            }
+        };
+
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -145,6 +161,13 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+
+#endregion
+
+#region ================= REALTIME =================
+
+builder.Services.AddSignalR();
+builder.Services.AddScoped<INotificationPublisher, SignalRNotificationPublisher>();
 
 #endregion
 
@@ -217,6 +240,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 #endregion
 

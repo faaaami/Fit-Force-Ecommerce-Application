@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IContactRepository, ContactRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<ICouponRepository, CouponRepository>();
+        services.AddScoped<INotificationStore, NotificationStore>();
         services.AddScoped<IContactService, ContactService>();
 
         return services;

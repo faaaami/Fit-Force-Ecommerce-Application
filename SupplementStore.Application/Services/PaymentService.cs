@@ -1,3 +1,4 @@
+using SupplementStore.Application.DTOs.Realtime;
 using Microsoft.Extensions.Configuration;
 using Razorpay.Api;
 using SupplementStore.Application.Common.Exceptions;
@@ -16,6 +17,7 @@ public class PaymentService : IPaymentService
     private readonly IPaymentRepository _paymentRepository;
     private readonly IProductRepository _productRepository;
 
+    private readonly INotificationPublisher _notifier;
     private readonly string _key;
     private readonly string _secret;
 
@@ -23,12 +25,14 @@ public class PaymentService : IPaymentService
       IOrderRepository orderRepository,
       IPaymentRepository paymentRepository,
       IProductRepository productRepository,
-      IConfiguration configuration)
+      IConfiguration configuration,
+      INotificationPublisher notifier)
     {
         _orderRepository = orderRepository;
         _paymentRepository = paymentRepository;
         _productRepository = productRepository;
 
+        _notifier = notifier;
         _key = configuration["Razorpay:Key"] ?? string.Empty;
         _secret = configuration["Razorpay:Secret"] ?? string.Empty;
     }
@@ -148,7 +152,9 @@ public class PaymentService : IPaymentService
 
         var paidNote = $"Online payment received ({request.RazorpayPaymentId})";
 
-        if (order.Status == OrderStatuses.Pending)
+        var wasPending = order.Status == OrderStatuses.Pending;
+
+        if (wasPending)
         {
             order.History.Add(new OrderStatusHistory
             {
@@ -173,5 +179,19 @@ public class PaymentService : IPaymentService
         }
 
         await _paymentRepository.SaveChangesAsync();
+
+        var shortId = order.Id.ToString("N")[..8].ToUpperInvariant();
+        if (wasPending)
+        {
+            await _notifier.ToUserAsync(order.UserId, new RealtimeEvent("payment.received", "Payment received",
+                $"We've received your payment for order #{shortId}. Thank you!", new { orderId = order.Id }));
+            await _notifier.ToAdminsAsync(new RealtimeEvent("order.paid", "Online payment received",
+                $"#{shortId} · ₹{order.TotalPrice:N0}", new { orderId = order.Id }));
+        }
+        else
+        {
+            await _notifier.ToAdminsAsync(new RealtimeEvent("order.refund", "Refund needed",
+                $"#{shortId} was paid online after it was cancelled.", new { orderId = order.Id }));
+        }
     }
 }

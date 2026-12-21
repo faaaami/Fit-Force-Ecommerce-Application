@@ -1,3 +1,4 @@
+using SupplementStore.Application.DTOs.Realtime;
 using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Coupons;
 using SupplementStore.Application.DTOs.Orders;
@@ -17,15 +18,18 @@ public class OrderService : IOrderService
     private readonly IProductRepository _productRepository;
     private readonly IAddressRepository _addressRepository;
     private readonly ICouponService _couponService;
+    private readonly INotificationPublisher _notifier;
 
     public OrderService(
         IOrderRepository orderRepository,
         ICartRepository cartRepository,
         IProductRepository productRepository,
         IAddressRepository addressRepository,
-        ICouponService couponService)
+        ICouponService couponService,
+        INotificationPublisher notifier)
     {
         _couponService = couponService;
+        _notifier = notifier;
         _orderRepository = orderRepository;
         _cartRepository = cartRepository;
         _productRepository = productRepository;
@@ -118,6 +122,12 @@ public class OrderService : IOrderService
             Id = Guid.NewGuid(),
             UserId = userId,
             AddressId = addressId,
+            ShipFullName = address.FullName,
+            ShipPhoneNumber = address.PhoneNumber,
+            ShipAddressLine = address.AddressLine,
+            ShipCity = address.City,
+            ShipState = address.State,
+            ShipPostalCode = address.PostalCode,
             Subtotal = subtotal,
             TotalPrice = subtotal,
             Status = Pending,
@@ -176,6 +186,13 @@ public class OrderService : IOrderService
             await _cartRepository.DeleteRangeAsync(cartItems);
 
         await _orderRepository.SaveChangesAsync();
+
+        var shortId = ShortId(order.Id);
+        var paymentLabel = method == PaymentMethods.Online ? "online" : "cash on delivery";
+        await _notifier.ToUserAsync(userId, new RealtimeEvent("order.placed", "Order placed",
+            $"Order #{shortId} is placed ({paymentLabel}).", new { orderId = order.Id, status = order.Status }));
+        await _notifier.ToAdminsAsync(new RealtimeEvent("order.placed", "New order",
+            $"#{shortId} · {address.FullName} · ₹{order.TotalPrice:N0} · {paymentLabel}", new { orderId = order.Id }));
 
         return order.Id;
     }
@@ -289,6 +306,56 @@ public class OrderService : IOrderService
     // =======================
     // ADMIN ORDERS
     // =======================
+    private static string ShortId(Guid id) => id.ToString("N")[..8].ToUpperInvariant();
+
+    private static string CustomerName(Order o) =>
+        o.User != null ? $"{o.User.FirstName} {o.User.LastName}".Trim() : "A customer";
+
+    // Tells the customer about the step they reached and tells admins so their queues refresh.
+    private async Task NotifyStatusChangedAsync(Order order, string status, string changedBy)
+    {
+        var id = ShortId(order.Id);
+        var (title, message) = status switch
+        {
+            OrderStatuses.Processing => ("Order confirmed", $"Order #{id} is confirmed and being packed."),
+            OrderStatuses.Shipped => ("Order shipped", $"Order #{id} is on its way with {order.CourierName}. Tracking number: {order.TrackingNumber}."),
+            OrderStatuses.Delivered => ("Order delivered", $"Order #{id} has been delivered. Thank you for shopping with us!"),
+            _ => ("Order updated", $"Order #{id} is now {status}.")
+        };
+
+        await _notifier.ToUserAsync(order.UserId, new RealtimeEvent("order.status", title, message,
+            new { orderId = order.Id, status }));
+        await _notifier.ToAdminsAsync(new RealtimeEvent("order.updated", "Order updated",
+            $"#{id} is now {status} ({changedBy})", new { orderId = order.Id, status }));
+    }
+
+    // Prefer the copy saved on the order; orders placed before the copy existed fall back to the saved address.
+    private static OrderAddressDto? ShippingAddress(Order o)
+    {
+        if (o.ShipAddressLine != null)
+            return new OrderAddressDto
+            {
+                FullName = o.ShipFullName ?? "",
+                PhoneNumber = o.ShipPhoneNumber ?? "",
+                AddressLine = o.ShipAddressLine,
+                City = o.ShipCity ?? "",
+                State = o.ShipState ?? "",
+                PostalCode = o.ShipPostalCode ?? ""
+            };
+
+        if (o.Address == null) return null;
+
+        return new OrderAddressDto
+        {
+            FullName = o.Address.FullName,
+            PhoneNumber = o.Address.PhoneNumber,
+            AddressLine = o.Address.AddressLine,
+            City = o.Address.City,
+            State = o.Address.State,
+            PostalCode = o.Address.PostalCode
+        };
+    }
+
     private static AdminOrderDto ToAdmin(Order o) => new()
     {
         Id = o.Id,
@@ -323,15 +390,7 @@ public class OrderService : IOrderService
             Email = o.User?.Email ?? ""
         },
 
-        Address = o.Address == null ? null : new OrderAddressDto
-        {
-            FullName = o.Address.FullName,
-            PhoneNumber = o.Address.PhoneNumber,
-            AddressLine = o.Address.AddressLine,
-            City = o.Address.City,
-            State = o.Address.State,
-            PostalCode = o.Address.PostalCode
-        },
+        Address = ShippingAddress(o),
 
         Items = o.OrderItems.Select(i => new OrderItemDto
         {
@@ -435,6 +494,8 @@ public class OrderService : IOrderService
 
         await _orderRepository.SaveChangesAsync();
 
+        await NotifyStatusChangedAsync(order, next, changedBy);
+
         return ToAdmin(order);
     }
 
@@ -458,6 +519,10 @@ public class OrderService : IOrderService
             });
 
         await CancelAsync(order, "Customer", "Cancelled by customer");
+
+        await _notifier.ToAdminsAsync(new RealtimeEvent("order.cancelled", "Order cancelled by customer",
+            $"#{ShortId(order.Id)} · {CustomerName(order)}" + (RefundNeeded(order) ? " · refund needed" : ""),
+            new { orderId = order.Id }));
     }
 
     public async Task<AdminOrderDto> AdminCancelOrderAsync(Guid orderId, string? reason, string changedBy)
@@ -476,6 +541,13 @@ public class OrderService : IOrderService
             note += " · refund needed";
 
         await CancelAsync(order, changedBy, note);
+
+        var refund = RefundNeeded(order);
+        await _notifier.ToUserAsync(order.UserId, new RealtimeEvent("order.cancelled", "Order cancelled",
+            $"Order #{ShortId(order.Id)} was cancelled." + (refund ? " Your payment will be refunded to your original payment method." : ""),
+            new { orderId = order.Id, status = order.Status }));
+        await _notifier.ToAdminsAsync(new RealtimeEvent("order.updated", "Order cancelled",
+            $"#{ShortId(order.Id)} cancelled by {changedBy}", new { orderId = order.Id, status = order.Status }));
 
         return ToAdmin(order);
     }

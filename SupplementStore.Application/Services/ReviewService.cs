@@ -1,3 +1,4 @@
+using SupplementStore.Application.DTOs.Realtime;
 using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Reviews;
 using SupplementStore.Application.Interfaces.Repositories;
@@ -10,13 +11,16 @@ public class ReviewService : IReviewService
 {
     private readonly IReviewRepository _reviewRepository;
     private readonly IProductRepository _productRepository;
+    private readonly INotificationPublisher _notifier;
 
     public ReviewService(
         IReviewRepository reviewRepository,
-        IProductRepository productRepository)
+        IProductRepository productRepository,
+        INotificationPublisher notifier)
     {
         _reviewRepository = reviewRepository;
         _productRepository = productRepository;
+        _notifier = notifier;
     }
 
     private static DateTime AsUtc(DateTime value) =>
@@ -95,6 +99,7 @@ public class ReviewService : IReviewService
             throw new NotFoundException("Product not found");
 
         var review = await _reviewRepository.GetByUserAndProductAsync(userId, productId);
+        var isNew = review == null;
 
         if (review == null)
         {
@@ -121,6 +126,10 @@ public class ReviewService : IReviewService
 
         await _reviewRepository.SaveChangesAsync();
         await RefreshProductRatingAsync(productId);
+
+        if (isNew)
+            await _notifier.ToAdminsAsync(new RealtimeEvent("review.created", "New review",
+                $"{request.Rating}★ on {product.Name}", new { productId, rating = request.Rating }));
 
         var saved = await _reviewRepository.GetByUserAndProductAsync(userId, productId);
 

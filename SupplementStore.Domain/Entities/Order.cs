@@ -12,9 +12,19 @@ namespace SupplementStore.Domain.Entities
 
         public Guid UserId { get; set; }
         public User? User { get; set; }
-        public Guid AddressId { get; set; }
+        // Link to the saved address. Null once that address is deleted.
+        public Guid? AddressId { get; set; }
 
         public Address? Address { get; set; }
+
+        // Copy of the delivery address taken at checkout, so the order keeps
+        // its shipping details even if the saved address is changed or deleted.
+        public string? ShipFullName { get; set; }
+        public string? ShipPhoneNumber { get; set; }
+        public string? ShipAddressLine { get; set; }
+        public string? ShipCity { get; set; }
+        public string? ShipState { get; set; }
+        public string? ShipPostalCode { get; set; }
 
         // Items total before any coupon.
         public decimal Subtotal { get; set; }

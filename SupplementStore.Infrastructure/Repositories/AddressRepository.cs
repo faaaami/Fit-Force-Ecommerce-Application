@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Domain.Entities;
 using SupplementStore.Infrastructure.Persistence;
@@ -34,6 +34,14 @@ public class AddressRepository : IAddressRepository
 
     public async Task DeleteAsync(Address address)
     {
+        // Orders keep their own copy of the delivery address, so they just lose the link.
+        var orders = await _context.Orders
+            .Where(o => o.AddressId == address.Id)
+            .ToListAsync();
+
+        foreach (var order in orders)
+            order.AddressId = null;
+
         _context.Addresses.Remove(address);
 
         await Task.CompletedTask;
