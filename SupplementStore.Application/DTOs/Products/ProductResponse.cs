@@ -1,4 +1,4 @@
-﻿namespace SupplementStore.Application.DTOs.Products;
+namespace SupplementStore.Application.DTOs.Products;
 
 public class ProductResponse
 {
@@ -16,4 +16,7 @@ public class ProductResponse
     public Guid CategoryId { get; set; }
 
     public string CategoryName { get; set; } = string.Empty;
+
+    public decimal AverageRating { get; set; }
+    public int ReviewCount { get; set; }
 }

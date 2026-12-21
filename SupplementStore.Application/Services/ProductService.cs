@@ -1,4 +1,4 @@
-﻿using SupplementStore.Application.Common.Exceptions;
+using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Products;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
@@ -190,7 +190,9 @@ public class ProductService : IProductService
             CategoryId = p.CategoryId,
             CategoryName = p.Category?.Name ?? "",
             ImageUrl = p.ImageUrl,
-            IsFeatured = p.IsFeatured
+            IsFeatured = p.IsFeatured,
+            AverageRating = p.AverageRating,
+            ReviewCount = p.ReviewCount
         };
     }
 }

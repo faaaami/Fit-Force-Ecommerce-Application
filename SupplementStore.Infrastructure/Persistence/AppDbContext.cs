@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SupplementStore.Domain.Entities;
 
 namespace SupplementStore.Infrastructure.Persistence;
@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<KnowledgeArticle> KnowledgeArticles { get; set; }
+    public DbSet<Review> Reviews { get; set; }
 
 
 
@@ -33,6 +34,20 @@ public class AppDbContext : DbContext
      ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Reviews: one per customer per product
+        modelBuilder.Entity<Review>(r =>
+        {
+            r.HasIndex(x => new { x.ProductId, x.UserId }).IsUnique();
+            r.Property(x => x.Title).HasMaxLength(100);
+            r.Property(x => x.Comment).HasMaxLength(2000);
+            r.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            r.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Product>()
+            .Property(p => p.AverageRating)
+            .HasPrecision(3, 2);
 
         modelBuilder.Entity<User>()
             .HasMany(u => u.RefreshTokens)

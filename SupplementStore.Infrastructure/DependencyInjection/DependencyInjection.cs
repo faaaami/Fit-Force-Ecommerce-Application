@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SupplementStore.Application.Interfaces.Repositories;
@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IAddressRepository, AddressRepository>();
         services.AddScoped<IContactRepository, ContactRepository>();
+        services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IContactService, ContactService>();
 
         return services;
