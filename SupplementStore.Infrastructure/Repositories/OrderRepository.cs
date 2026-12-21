@@ -37,16 +37,23 @@ public class OrderRepository : IOrderRepository
     public async Task<Order?> GetOrderByIdAsync(Guid orderId)
     {
         return await _context.Orders
+            .Include(x => x.User)
+            .Include(x => x.Address)
+            .Include(x => x.History)
             .Include(x => x.OrderItems)
             .ThenInclude(x => x.Product)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == orderId);
     }
     public async Task<List<Order>> GetAllOrdersAsync()
     {
         return await _context.Orders
             .Include(o => o.User)
+            .Include(o => o.Address)
+            .Include(o => o.History)
             .Include(o => o.OrderItems)
                 .ThenInclude(i => i.Product)
+            .AsSplitQuery()
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
     }

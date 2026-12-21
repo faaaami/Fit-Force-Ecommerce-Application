@@ -28,6 +28,7 @@ public class AppDbContext : DbContext
     public DbSet<KnowledgeArticle> KnowledgeArticles { get; set; }
     public DbSet<Review> Reviews { get; set; }
     public DbSet<Coupon> Coupons { get; set; }
+    public DbSet<OrderStatusHistory> OrderStatusHistory { get; set; }
 
 
 
@@ -50,6 +51,14 @@ public class AppDbContext : DbContext
             .Property(p => p.AverageRating)
             .HasPrecision(3, 2);
 
+        modelBuilder.Entity<OrderStatusHistory>(h =>
+        {
+            h.Property(x => x.FromStatus).HasMaxLength(20);
+            h.Property(x => x.ToStatus).HasMaxLength(20);
+            h.Property(x => x.Note).HasMaxLength(300);
+            h.Property(x => x.ChangedBy).HasMaxLength(200);
+        });
+
         // Coupons
         modelBuilder.Entity<Coupon>(c =>
         {
@@ -71,6 +80,10 @@ public class AppDbContext : DbContext
             o.Property(x => x.DiscountAmount).HasPrecision(18, 2);
             o.Property(x => x.CouponCode).HasMaxLength(30);
             o.HasOne(x => x.Coupon).WithMany().HasForeignKey(x => x.CouponId).OnDelete(DeleteBehavior.SetNull);
+            o.Property(x => x.PaymentMethod).HasMaxLength(20).HasDefaultValue("COD");
+            o.Property(x => x.CourierName).HasMaxLength(100);
+            o.Property(x => x.TrackingNumber).HasMaxLength(100);
+            o.HasMany(x => x.History).WithOne(h => h.Order).HasForeignKey(h => h.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<User>()

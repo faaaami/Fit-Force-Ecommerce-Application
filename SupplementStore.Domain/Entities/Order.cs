@@ -31,6 +31,22 @@ namespace SupplementStore.Domain.Entities
 
         public string Status { get; set; } = "Pending";
 
+        // "COD" or "Online"
+        public string PaymentMethod { get; set; } = "COD";
+
+        // Online: when Razorpay confirmed payment. COD: when delivered (cash collected).
+        public DateTime? PaidAt { get; set; }
+
+        public DateTime? ConfirmedAt { get; set; }
+        public DateTime? ShippedAt { get; set; }
+        public DateTime? DeliveredAt { get; set; }
+        public DateTime? CancelledAt { get; set; }
+
+        public string? CourierName { get; set; }
+        public string? TrackingNumber { get; set; }
+
+        public List<OrderStatusHistory> History { get; set; } = new();
+
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

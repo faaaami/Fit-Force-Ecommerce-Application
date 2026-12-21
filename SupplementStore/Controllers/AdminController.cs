@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
 using SupplementStore.Application.DTOs.Admin;
+using SupplementStore.Application.DTOs.Orders;
 using SupplementStore.Domain.Entities;
 using SupplementStore.Application.Interfaces.Services;
 
@@ -77,7 +78,7 @@ public class AdminController : ControllerBase
     [HttpGet("orders/{orderId}")]
     public async Task<IActionResult> GetOrderById(Guid orderId)
     {
-        var order = await _orderService.GetOrderByIdAsync(orderId);
+        var order = await _orderService.GetAdminOrderAsync(orderId);
 
         if (order == null)
         {
@@ -97,31 +98,50 @@ public class AdminController : ControllerBase
         });
     }
 
+    // Name and email of the signed-in admin, for the order history.
+    private string AdminName()
+    {
+        var name = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value;
+        var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+        return string.IsNullOrWhiteSpace(name) ? (email ?? "Admin") : $"{name} ({email})";
+    }
+
+    // PUT: api/admin/orders/{id}/status
+    // Body: { status, courierName?, trackingNumber?, note? }
+    // Orders move one step at a time; Shipped needs courier and tracking number.
+    // ?status= in the query string is still accepted for older clients.
     [HttpPut("orders/{orderId}/status")]
     public async Task<IActionResult> UpdateStatus(
         Guid orderId,
-        [FromQuery] string status)
+        [FromBody] UpdateOrderStatusRequest? request,
+        [FromQuery] string? status)
     {
-        await _orderService.UpdateOrderStatusAsync(orderId, status);
+        request ??= new UpdateOrderStatusRequest();
+        if (string.IsNullOrWhiteSpace(request.Status)) request.Status = status ?? "";
+
+        var order = await _orderService.UpdateOrderStatusAsync(orderId, request, AdminName());
 
         return Ok(new ApiResponse<object>
         {
             Success = true,
-            Message = "Order status updated successfully",
-            Data = null
+            Message = $"Order marked as {order.Status}",
+            Data = order
         });
     }
 
+    // PUT: api/admin/orders/{id}/cancel   Body (optional): { reason }
     [HttpPut("orders/{orderId}/cancel")]
-    public async Task<IActionResult> CancelOrder(Guid orderId)
+    public async Task<IActionResult> CancelOrder(Guid orderId, [FromBody] CancelOrderRequest? request)
     {
-        await _orderService.CancelOrderAsync(orderId);
+        var order = await _orderService.AdminCancelOrderAsync(orderId, request?.Reason, AdminName());
 
         return Ok(new ApiResponse<object>
         {
             Success = true,
-            Message = "Order cancelled successfully",
-            Data = null
+            Message = order.RefundNeeded
+                ? "Order cancelled. It was paid online: refund the customer in Razorpay."
+                : "Order cancelled",
+            Data = order
         });
     }
 

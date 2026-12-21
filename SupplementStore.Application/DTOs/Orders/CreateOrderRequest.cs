@@ -14,5 +14,8 @@ namespace SupplementStore.Application.DTOs.Orders
         public int Quantity { get; set; } = 1;
 
         public string? CouponCode { get; set; }
+
+        // "COD" (default) or "Online"
+        public string? PaymentMethod { get; set; }
     }
 }

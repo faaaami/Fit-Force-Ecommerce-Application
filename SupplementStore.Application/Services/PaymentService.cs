@@ -4,6 +4,7 @@ using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Payment;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Domain.Entities;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -49,7 +50,10 @@ public class PaymentService : IPaymentService
         if (order == null || order.UserId != userId)
             throw new NotFoundException("Order not found");
 
-        if (order.Status != "Pending")
+        if (order.PaymentMethod != PaymentMethods.Online)
+            throw new BadRequestException("This is a cash on delivery order");
+
+        if (order.Status != OrderStatuses.Pending || order.PaidAt.HasValue)
             throw new BadRequestException("This order can't be paid for");
 
         EnsureRazorpayConfigured();
@@ -138,7 +142,35 @@ public class PaymentService : IPaymentService
             throw new Exception("Order not found");
 
         // Stock was already reserved when the order was placed (OrderService.CheckoutAsync).
-        order.Status = "Paid";
+        // If the order was cancelled while the customer was paying, keep it cancelled:
+        // PaidAt marks it as needing a refund.
+        order.PaidAt = DateTime.UtcNow;
+
+        var paidNote = $"Online payment received ({request.RazorpayPaymentId})";
+
+        if (order.Status == OrderStatuses.Pending)
+        {
+            order.History.Add(new OrderStatusHistory
+            {
+                OrderId = order.Id,
+                FromStatus = order.Status,
+                ToStatus = OrderStatuses.Paid,
+                Note = paidNote,
+                ChangedBy = "Payment"
+            });
+            order.Status = OrderStatuses.Paid;
+        }
+        else
+        {
+            order.History.Add(new OrderStatusHistory
+            {
+                OrderId = order.Id,
+                FromStatus = order.Status,
+                ToStatus = order.Status,
+                Note = paidNote + " after the order was cancelled · refund needed",
+                ChangedBy = "Payment"
+            });
+        }
 
         await _paymentRepository.SaveChangesAsync();
     }

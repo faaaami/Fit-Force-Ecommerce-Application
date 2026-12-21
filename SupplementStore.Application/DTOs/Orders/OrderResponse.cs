@@ -17,6 +17,21 @@ namespace SupplementStore.Application.DTOs.Orders
 
         public string Status { get; set; } = string.Empty;
 
+        public string PaymentMethod { get; set; } = string.Empty;
+        public bool IsPaid { get; set; }
+        public bool AwaitingPayment { get; set; }
+        public bool CanCancel { get; set; }
+        public bool RefundNeeded { get; set; }
+
+        public DateTime? PaidAt { get; set; }
+        public DateTime? ConfirmedAt { get; set; }
+        public DateTime? ShippedAt { get; set; }
+        public DateTime? DeliveredAt { get; set; }
+        public DateTime? CancelledAt { get; set; }
+
+        public string? CourierName { get; set; }
+        public string? TrackingNumber { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public List<OrderItemResponse> Items { get; set; }
