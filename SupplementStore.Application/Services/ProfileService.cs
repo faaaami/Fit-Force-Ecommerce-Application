@@ -1,6 +1,7 @@
 ﻿using SupplementStore.Application.DTOs.Profile;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Common.Exceptions;
 
 namespace SupplementStore.Application.Services;
 
@@ -68,7 +69,7 @@ public class ProfileService : IProfileService
                 user.PasswordHash);
 
         if (!isValid)
-            throw new Exception("Current password is incorrect");
+            throw new BadRequestException("Current password is incorrect");
 
         user.PasswordHash =
             _passwordHasher.HashPassword(
