@@ -2,6 +2,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Auth;
@@ -17,7 +18,7 @@ public class AuthService : IAuthService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly IEmailService _emailService;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly string _resetPasswordUrl;
     private readonly ILogger<AuthService> _logger;
 
@@ -26,7 +27,7 @@ public class AuthService : IAuthService
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
-        IEmailService emailService,
+        IServiceScopeFactory scopeFactory,
         IConfiguration configuration,
         ILogger<AuthService> logger)
     {
@@ -34,7 +35,7 @@ public class AuthService : IAuthService
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
-        _emailService = emailService;
+        _scopeFactory = scopeFactory;
         _logger = logger;
         _resetPasswordUrl =
             configuration["Frontend:ResetPasswordUrl"]
@@ -208,24 +209,33 @@ public class AuthService : IAuthService
         var resetLink =
             $"{_resetPasswordUrl}?token={rawToken}";
 
-        // Always respond the same way whether or not the account exists:
-        // a failed email must not turn into an error that reveals the account.
-        try
+        var toEmail = user.Email;
+        var body = $@"
+            <h2>Password Reset</h2>
+            <p>Click below link to reset your password:</p>
+            <a href='{resetLink}'>Reset Password</a>
+            <p>This link expires in 30 minutes.</p>
+            ";
+
+        // Send in the background so the response time does not depend on
+        // whether the account exists. The task gets its own DI scope, since
+        // the request scope ends when the response is sent.
+        _ = Task.Run(async () =>
         {
-            await _emailService.SendEmailAsync(
-                user.Email,
-                "Reset Password",
-                $@"
-                <h2>Password Reset</h2>
-                <p>Click below link to reset your password:</p>
-                <a href='{resetLink}'>Reset Password</a>
-                <p>This link expires in 30 minutes.</p>
-                ");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to send password reset email");
-        }
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var emailService =
+                    scope.ServiceProvider.GetRequiredService<IEmailService>();
+
+                await emailService.SendEmailAsync(
+                    toEmail, "Reset Password", body);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send password reset email");
+            }
+        });
     }
     public async Task<AuthResult?> RefreshTokenAsync(
     string refreshToken)
