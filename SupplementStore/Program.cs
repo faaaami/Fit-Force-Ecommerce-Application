@@ -1,4 +1,6 @@
-﻿using FluentValidation;
+﻿using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -144,6 +146,29 @@ builder.Services.AddAuthorization();
 
 #endregion
 
+#region ================= RATE LIMITING =================
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // AI requests: 10 per minute per signed-in user (or per IP if anonymous)
+    options.AddPolicy("ai", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey:
+                httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "anonymous",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
+#endregion
+
 #region ================= EMAIL =================
 
 builder.Services.Configure<EmailSettings>(
@@ -169,17 +194,25 @@ using (var scope = app.Services.CreateScope())
 
 app.UseGlobalExceptionMiddleware();
 
-// ✅ Always enable Swagger (works in Docker)
-app.UseSwagger();
-app.UseSwaggerUI();
+// Swagger only in Development (Docker dev stack sets Development)
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
-// ✅ Disable HTTPS redirection inside Docker
-// app.UseHttpsRedirection();
+// HTTPS redirect only outside Development
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseCors("AllowReact");
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseRateLimiter();
 
 app.MapControllers();
 

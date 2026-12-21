@@ -1,9 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SupplementStore.Application.Interfaces.Services;
 
 namespace SupplementStore.API.Controllers;
 
 [ApiController]
+[Authorize]
+[EnableRateLimiting("ai")]
 [Route("api/[controller]")]
 public class AiController : ControllerBase
 {

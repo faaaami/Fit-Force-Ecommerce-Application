@@ -1,4 +1,7 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
 using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Auth;
 using SupplementStore.Application.Interfaces.Repositories;
@@ -14,19 +17,24 @@ public class AuthService : IAuthService
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IEmailService _emailService;
+    private readonly string _resetPasswordUrl;
 
     public AuthService(
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
-        IEmailService emailService)
+        IEmailService emailService,
+        IConfiguration configuration)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
         _emailService = emailService;
+        _resetPasswordUrl =
+            configuration["Frontend:ResetPasswordUrl"]
+            ?? "http://localhost:5173/reset-password";
     }
 
     public async Task<AuthResult> RegisterAsync(RegisterRequest request)
@@ -182,8 +190,11 @@ public class AuthService : IAuthService
         if (user == null)
             return;
 
-        user.ResetPasswordToken =
-            Guid.NewGuid().ToString();
+        // Send a random token by email; store only its SHA-256 hash
+        var rawToken =
+            Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
+        user.ResetPasswordToken = HashResetToken(rawToken);
 
         user.ResetPasswordExpiry =
             DateTime.UtcNow.AddMinutes(30);
@@ -191,7 +202,7 @@ public class AuthService : IAuthService
         await _userRepository.SaveChangesAsync();
 
         var resetLink =
-            $"http://localhost:3000/reset-password?token={user.ResetPasswordToken}";
+            $"{_resetPasswordUrl}?token={rawToken}";
 
         await _emailService.SendEmailAsync(
             user.Email,
@@ -259,12 +270,18 @@ public class AuthService : IAuthService
         };
     }
 
+    private static string HashResetToken(string token)
+    {
+        return Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    }
+
     public async Task ResetPasswordAsync(
         ResetPasswordRequest request)
     {
         var user =
             await _userRepository.GetByResetTokenAsync(
-                request.Token);
+                HashResetToken(request.Token));
 
         if (user == null)
             throw new BadRequestException(

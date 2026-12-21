@@ -27,12 +27,23 @@ public class PaymentService : IPaymentService
         _paymentRepository = paymentRepository;
         _productRepository = productRepository;
 
-        _key = configuration["Razorpay:Key"]!;
-        _secret = configuration["Razorpay:Secret"]!;
+        _key = configuration["Razorpay:Key"] ?? string.Empty;
+        _secret = configuration["Razorpay:Secret"] ?? string.Empty;
+    }
+
+    // Without the secret, the signature check would use an empty HMAC key,
+    // so refuse to run payment operations until Razorpay is configured.
+    private void EnsureRazorpayConfigured()
+    {
+        if (string.IsNullOrWhiteSpace(_key) || string.IsNullOrWhiteSpace(_secret))
+            throw new InvalidOperationException(
+                "Razorpay is not configured. Set Razorpay:Key and Razorpay:Secret.");
     }
 
     public async Task<CreatePaymentResponse> CreateOrderAsync(Guid orderId)
     {
+        EnsureRazorpayConfigured();
+
         var order =
             await _orderRepository.GetOrderByIdAsync(orderId);
 
@@ -76,6 +87,8 @@ public class PaymentService : IPaymentService
     public async Task VerifyPaymentAsync(
        VerifyPaymentRequest request)
     {
+        EnsureRazorpayConfigured();
+
         var payment =
             await _paymentRepository
                 .GetByRazorpayOrderIdAsync(
