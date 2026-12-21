@@ -1,4 +1,4 @@
-﻿using SupplementStore.Application.DTOs.Addresses;
+using SupplementStore.Application.DTOs.Addresses;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +16,6 @@ namespace SupplementStore.Application.Interfaces.Services
         Task<List<AddressResponse>> GetAllAsync(
             Guid userId);
 
-        Task DeleteAsync(Guid addressId);
+        Task DeleteAsync(Guid userId, Guid addressId);
     }
 }

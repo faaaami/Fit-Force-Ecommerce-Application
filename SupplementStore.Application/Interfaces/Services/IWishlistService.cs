@@ -1,4 +1,4 @@
-﻿namespace SupplementStore.Application.Interfaces.Services;
+namespace SupplementStore.Application.Interfaces.Services;
 
 public interface IWishlistService
 {
@@ -6,5 +6,5 @@ public interface IWishlistService
 
     Task<List<object>> GetAsync(Guid userId);
 
-    Task RemoveFromWishlistAsync(Guid wishlistId);
+    Task RemoveFromWishlistAsync(Guid userId, Guid wishlistId);
 }

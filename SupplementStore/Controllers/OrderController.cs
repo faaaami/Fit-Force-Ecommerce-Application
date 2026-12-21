@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
 using SupplementStore.Application.DTOs.Orders;
@@ -20,44 +20,31 @@ public class OrderController : ControllerBase
         _orderService = orderService;
     }
 
+    private Guid GetUserId() =>
+        Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+
     // POST: api/order/checkout
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout(
        CreateOrderRequest request)
     {
-        try
+        // Errors (bad address, stock, empty cart) are mapped to 4xx by the exception middleware.
+        var orderId =
+            await _orderService.CheckoutAsync(
+                GetUserId(),
+                request.AddressId,
+                request.ProductId,
+                request.Quantity);
+
+        return Ok(new ApiResponse<object>
         {
-            Console.WriteLine($"AddressId: {request.AddressId}");
-            Console.WriteLine($"ProductId: {request.ProductId}");
-            Console.WriteLine($"Quantity: {request.Quantity}");
-
-            var userId =
-                User.FindFirst(
-                    ClaimTypes.NameIdentifier)?.Value;
-
-            var orderId =
-                await _orderService.CheckoutAsync(
-                    Guid.Parse(userId!),
-                    request.AddressId,
-                    request.ProductId,
-                    request.Quantity);
-
-            return Ok(new ApiResponse<object>
+            Success = true,
+            Message = "Order created successfully",
+            Data = new
             {
-                Success = true,
-                Message = "Order created successfully",
-                Data = new
-                {
-                    OrderId = orderId
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine(ex.ToString());
-
-            return StatusCode(500, ex.Message);
-        }
+                OrderId = orderId
+            }
+        });
     }
 
     // GET: api/order
@@ -85,7 +72,7 @@ public class OrderController : ControllerBase
     public async Task<IActionResult> GetOrder(Guid id)
     {
         var order =
-            await _orderService.GetOrderByIdAsync(id);
+            await _orderService.GetOrderByIdAsync(id, GetUserId());
 
         if (order == null)
         {
@@ -110,7 +97,7 @@ public class OrderController : ControllerBase
         Guid orderId)
     {
         await _orderService
-            .CancelOrderAsync(orderId);
+            .CancelOrderAsync(orderId, GetUserId());
 
         return Ok(new ApiResponse<object>
         {

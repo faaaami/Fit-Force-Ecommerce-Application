@@ -1,6 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
+using SupplementStore.Application.DTOs.Admin;
+using SupplementStore.Domain.Entities;
 using SupplementStore.Application.Interfaces.Services;
 
 namespace SupplementStore.API.Controllers;
@@ -26,6 +28,17 @@ public class AdminController : ControllerBase
         _dashboardService = dashboardService;
         _contactService = contactService;
     }
+
+    private static AdminUserDto ToAdminUser(User u) => new()
+    {
+        Id = u.Id,
+        FirstName = u.FirstName,
+        LastName = u.LastName,
+        Email = u.Email,
+        Role = u.Role,
+        IsBlocked = u.IsBlocked,
+        CreatedAt = DateTime.SpecifyKind(u.CreatedAt, DateTimeKind.Utc)
+    };
 
     // ======================
     // DASHBOARD
@@ -125,7 +138,7 @@ public class AdminController : ControllerBase
         {
             Success = true,
             Message = "Users fetched successfully",
-            Data = users
+            Data = users.Select(ToAdminUser).ToList()
         });
     }
 
@@ -148,7 +161,7 @@ public class AdminController : ControllerBase
         {
             Success = true,
             Message = "User fetched successfully",
-            Data = user
+            Data = ToAdminUser(user)
         });
     }
 

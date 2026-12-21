@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SupplementStore.Application.DTOs.Admin;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Domain.Entities;
@@ -30,6 +30,7 @@ public class OrderRepository : IOrderRepository
         return await _context.Orders
             .Include(x => x.OrderItems)
             .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.CreatedAt)
             .ToListAsync();
     }
 
@@ -46,12 +47,15 @@ public class OrderRepository : IOrderRepository
             .Include(o => o.User)
             .Include(o => o.OrderItems)
                 .ThenInclude(i => i.Product)
+            .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
     }
+    // Every order that isn't cancelled counts towards revenue,
+    // so the chart matches the dashboard's revenue total.
     public async Task<List<OrderRevenueDto>> GetRevenueChartAsync()
     {
-        return await _context.Orders
-            .Where(o => o.Status == "Delivered")
+        var rows = await _context.Orders
+            .Where(o => o.Status != "Cancelled")
             .OrderBy(o => o.CreatedAt)
             .Select(o => new OrderRevenueDto
             {
@@ -59,6 +63,10 @@ public class OrderRepository : IOrderRepository
                 Total = o.TotalPrice
             })
             .ToListAsync();
+
+        rows.ForEach(r => r.Date = DateTime.SpecifyKind(r.Date, DateTimeKind.Utc));
+
+        return rows;
     }
 
 
@@ -70,6 +78,7 @@ public class OrderRepository : IOrderRepository
     public async Task<decimal> GetTotalRevenueAsync()
     {
         return await _context.Orders
+            .Where(x => x.Status != "Cancelled")
             .SumAsync(x => x.TotalPrice);
     }
 

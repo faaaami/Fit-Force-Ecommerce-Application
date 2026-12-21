@@ -1,4 +1,4 @@
-﻿using SupplementStore.Application.DTOs.Cart;
+using SupplementStore.Application.DTOs.Cart;
 
 namespace SupplementStore.Application.Interfaces.Services;
 
@@ -8,9 +8,9 @@ public interface ICartService
 
     Task<List<object>> GetCartAsync(Guid userId);
 
-    Task UpdateQuantityAsync(Guid cartItemId, int quantity);
+    Task UpdateQuantityAsync(Guid userId, Guid cartItemId, int quantity);
 
-    Task RemoveFromCartAsync(Guid cartItemId);
+    Task RemoveFromCartAsync(Guid userId, Guid cartItemId);
 
     Task ClearCartAsync(Guid userId);
 }

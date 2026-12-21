@@ -1,4 +1,5 @@
-﻿using SupplementStore.Application.DTOs.Cart;
+using SupplementStore.Application.Common.Exceptions;
+using SupplementStore.Application.DTOs.Cart;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
 using SupplementStore.Domain.Entities;
@@ -79,17 +80,18 @@ public class CartService : ICartService
             .ToList();
     }
     public async Task UpdateQuantityAsync(
+        Guid userId,
         Guid cartItemId,
         int quantity)
     {
         var cartItem =
             await _cartRepository.GetByIdAsync(cartItemId);
 
-        if (cartItem == null)
-            throw new Exception("Cart item not found");
+        if (cartItem == null || cartItem.UserId != userId)
+            throw new NotFoundException("Cart item not found");
 
         if (quantity <= 0)
-            throw new Exception("Quantity must be greater than zero");
+            throw new BadRequestException("Quantity must be greater than zero");
 
         cartItem.Quantity = quantity;
 
@@ -97,13 +99,14 @@ public class CartService : ICartService
     }
 
     public async Task RemoveFromCartAsync(
+        Guid userId,
         Guid cartItemId)
     {
         var cartItem =
             await _cartRepository.GetByIdAsync(cartItemId);
 
-        if (cartItem == null)
-            throw new Exception("Cart item not found");
+        if (cartItem == null || cartItem.UserId != userId)
+            throw new NotFoundException("Cart item not found");
 
         await _cartRepository.DeleteAsync(cartItem);
 

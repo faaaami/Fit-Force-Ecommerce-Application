@@ -1,4 +1,5 @@
-﻿using SupplementStore.Application.DTOs.Addresses;
+using SupplementStore.Application.Common.Exceptions;
+using SupplementStore.Application.DTOs.Addresses;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
 using SupplementStore.Domain.Entities;
@@ -56,13 +57,13 @@ public class AddressService : IAddressService
         }).ToList();
     }
 
-    public async Task DeleteAsync(Guid addressId)
+    public async Task DeleteAsync(Guid userId, Guid addressId)
     {
         var address =
             await _addressRepository.GetByIdAsync(addressId);
 
-        if (address == null)
-            throw new Exception("Address not found");
+        if (address == null || address.UserId != userId)
+            throw new NotFoundException("Address not found");
 
         await _addressRepository.DeleteAsync(address);
 

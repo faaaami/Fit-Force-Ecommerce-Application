@@ -1,5 +1,6 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Razorpay.Api;
+using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Payment;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
@@ -40,15 +41,18 @@ public class PaymentService : IPaymentService
                 "Razorpay is not configured. Set Razorpay:Key and Razorpay:Secret.");
     }
 
-    public async Task<CreatePaymentResponse> CreateOrderAsync(Guid orderId)
+    public async Task<CreatePaymentResponse> CreateOrderAsync(Guid orderId, Guid userId)
     {
-        EnsureRazorpayConfigured();
-
         var order =
             await _orderRepository.GetOrderByIdAsync(orderId);
 
-        if (order == null)
-            throw new Exception("Order not found");
+        if (order == null || order.UserId != userId)
+            throw new NotFoundException("Order not found");
+
+        if (order.Status != "Pending")
+            throw new BadRequestException("This order can't be paid for");
+
+        EnsureRazorpayConfigured();
 
         RazorpayClient client =
             new RazorpayClient(_key, _secret);
@@ -133,27 +137,8 @@ public class PaymentService : IPaymentService
         if (order == null)
             throw new Exception("Order not found");
 
+        // Stock was already reserved when the order was placed (OrderService.CheckoutAsync).
         order.Status = "Paid";
-
-        foreach (var item in order.OrderItems)
-        {
-            var product =
-                await _productRepository
-                    .GetByIdAsync(item.ProductId);
-
-            if (product == null)
-                continue;
-
-            if (product.Stock < item.Quantity)
-            {
-                throw new Exception(
-                    $"Insufficient stock for {product.Name}");
-            }
-
-            product.Stock -= item.Quantity;
-        }
-
-        await _productRepository.SaveChangesAsync();
 
         await _paymentRepository.SaveChangesAsync();
     }

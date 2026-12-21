@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
 using SupplementStore.Application.DTOs.Payment;
@@ -24,7 +24,9 @@ public class PaymentController : ControllerBase
         Guid orderId)
     {
         var response =
-            await _paymentService.CreateOrderAsync(orderId);
+            await _paymentService.CreateOrderAsync(
+                orderId,
+                Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value));
 
         return Ok(new ApiResponse<object>
         {

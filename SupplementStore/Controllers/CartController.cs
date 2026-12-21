@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
@@ -62,6 +62,7 @@ public class CartController : ControllerBase
         UpdateCartQuantityRequest request)
     {
         await _cartService.UpdateQuantityAsync(
+            Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value),
             id,
             request.Quantity);
 
@@ -76,7 +77,9 @@ public class CartController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Remove(Guid id)
     {
-        await _cartService.RemoveFromCartAsync(id);
+        await _cartService.RemoveFromCartAsync(
+            Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value),
+            id);
 
         return Ok(new ApiResponse<object>
         {

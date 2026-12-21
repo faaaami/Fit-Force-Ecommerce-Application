@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
 using SupplementStore.Application.DTOs.Wishlist;
@@ -60,7 +60,9 @@ public class WishlistController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Remove(Guid id)
     {
-        await _wishlistService.RemoveFromWishlistAsync(id);
+        await _wishlistService.RemoveFromWishlistAsync(
+            Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value),
+            id);
 
         return Ok(new ApiResponse<object>
         {

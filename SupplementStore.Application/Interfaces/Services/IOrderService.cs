@@ -1,4 +1,4 @@
-﻿using SupplementStore.Application.DTOs.Orders;
+using SupplementStore.Application.DTOs.Orders;
 
 namespace SupplementStore.Application.Interfaces.Services
 {
@@ -12,18 +12,15 @@ namespace SupplementStore.Application.Interfaces.Services
             Guid? productId,
             int quantity);
 
-        // ❌ REMOVE object version
-        // Task<List<object>> GetOrdersAsync(Guid userId);
-
-        // ✔ REPLACE WITH DTO VERSION
         Task<List<AdminOrderDto>> GetAllOrdersAsync();
 
-        Task<OrderResponse?> GetOrderByIdAsync(Guid orderId);
+        // userId limits the lookup to that customer's orders; admins pass null.
+        Task<OrderResponse?> GetOrderByIdAsync(Guid orderId, Guid? userId = null);
 
         Task UpdateOrderStatusAsync(
             Guid orderId,
             string status);
 
-        Task CancelOrderAsync(Guid orderId);
+        Task CancelOrderAsync(Guid orderId, Guid? userId = null);
     }
 }

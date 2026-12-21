@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using SupplementStore.Application.Common.Responses;
@@ -62,7 +62,9 @@ public class AddressController : ControllerBase
     public async Task<IActionResult> Delete(
         Guid addressId)
     {
-        await _addressService.DeleteAsync(addressId);
+        await _addressService.DeleteAsync(
+            Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value),
+            addressId);
 
         return Ok(new ApiResponse<object>
         {

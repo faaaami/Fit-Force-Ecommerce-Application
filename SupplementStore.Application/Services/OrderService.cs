@@ -1,4 +1,5 @@
-﻿using SupplementStore.Application.DTOs.Orders;
+﻿using SupplementStore.Application.Common.Exceptions;
+using SupplementStore.Application.DTOs.Orders;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
 using SupplementStore.Domain.Entities;
@@ -7,85 +8,136 @@ namespace SupplementStore.Application.Services;
 
 public class OrderService : IOrderService
 {
+    private const string Pending = "Pending";
+    private const string Cancelled = "Cancelled";
+
+    private static readonly string[] AdminStatuses =
+    {
+        "Pending",
+        "Processing",
+        "Shipped",
+        "Delivered",
+        "Cancelled"
+    };
+
     private readonly IOrderRepository _orderRepository;
     private readonly ICartRepository _cartRepository;
     private readonly IProductRepository _productRepository;
+    private readonly IAddressRepository _addressRepository;
 
     public OrderService(
         IOrderRepository orderRepository,
         ICartRepository cartRepository,
-        IProductRepository productRepository)
+        IProductRepository productRepository,
+        IAddressRepository addressRepository)
     {
         _orderRepository = orderRepository;
         _cartRepository = cartRepository;
         _productRepository = productRepository;
+        _addressRepository = addressRepository;
     }
+
+    // EF returns DateTime with Kind=Unspecified; CreatedAt is stored as UTC,
+    // so mark it so JSON carries the "Z" and browsers show local time.
+    private static DateTime AsUtc(DateTime value) =>
+        DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
     // =======================
     // CHECKOUT
     // =======================
+    // Buy now (productId set) orders one product and leaves the cart alone;
+    // otherwise the whole cart is ordered and then emptied.
+    // Stock is reserved here for every order (COD and online) and is
+    // returned when the order is cancelled.
     public async Task<Guid> CheckoutAsync(
         Guid userId,
         Guid addressId,
         Guid? productId,
         int quantity)
     {
+        var address = await _addressRepository.GetByIdAsync(addressId);
+
+        if (address == null || address.UserId != userId)
+            throw new BadRequestException("Choose a valid delivery address");
+
+        List<CartItem> lines;
         List<CartItem> cartItems = new();
 
         if (productId.HasValue)
         {
+            if (quantity < 1)
+                throw new BadRequestException("Quantity must be at least 1");
+
             var product = await _productRepository.GetByIdAsync(productId.Value);
 
-            if (product == null)
-                throw new Exception("Product not found");
+            if (product == null || product.IsDeleted)
+                throw new NotFoundException("Product not found");
 
-            if (product.Stock < quantity)
-                throw new Exception("Not enough stock");
-
-            cartItems.Add(new CartItem
+            lines = new List<CartItem>
             {
-                ProductId = product.Id,
-                Quantity = quantity,
-                Product = product
-            });
+                new()
+                {
+                    ProductId = product.Id,
+                    Quantity = quantity,
+                    Product = product
+                }
+            };
         }
         else
         {
             cartItems = await _cartRepository.GetByUserIdAsync(userId);
 
             if (!cartItems.Any())
-                throw new Exception("Cart is empty");
+                throw new BadRequestException("Your cart is empty");
+
+            lines = cartItems;
         }
 
-        decimal totalPrice = cartItems.Sum(x =>
-            (x.Product?.Price ?? 0) * x.Quantity);
+        foreach (var line in lines)
+        {
+            var product = line.Product
+                ?? await _productRepository.GetByIdAsync(line.ProductId);
+
+            if (product == null || product.IsDeleted)
+                throw new BadRequestException("A product in your order is no longer available");
+
+            if (product.Stock < line.Quantity)
+                throw new BadRequestException(
+                    product.Stock <= 0
+                        ? $"{product.Name} is out of stock"
+                        : $"Only {product.Stock} left of {product.Name}");
+
+            line.Product = product;
+        }
 
         var order = new Order
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             AddressId = addressId,
-            TotalPrice = totalPrice,
-            Status = "Pending"
+            TotalPrice = lines.Sum(x => x.Product!.Price * x.Quantity),
+            Status = Pending
         };
 
         await _orderRepository.AddOrderAsync(order);
 
-        var orderItems = cartItems.Select(x => new OrderItem
+        var orderItems = lines.Select(x => new OrderItem
         {
             Id = Guid.NewGuid(),
             OrderId = order.Id,
             ProductId = x.ProductId,
-            ProductName = x.Product?.Name ?? "",
-            Price = x.Product?.Price ?? 0,
+            ProductName = x.Product!.Name,
+            Price = x.Product.Price,
             Quantity = x.Quantity
         }).ToList();
 
         await _orderRepository.AddOrderItemsAsync(orderItems);
 
-        await _cartRepository.DeleteRangeAsync(
-            await _cartRepository.GetByUserIdAsync(userId)
-        );
+        foreach (var line in lines)
+            line.Product!.Stock -= line.Quantity;
+
+        if (!productId.HasValue)
+            await _cartRepository.DeleteRangeAsync(cartItems);
 
         await _orderRepository.SaveChangesAsync();
 
@@ -93,7 +145,7 @@ public class OrderService : IOrderService
     }
 
     // =======================
-    // USER ORDERS (optional)
+    // USER ORDERS
     // =======================
     public async Task<List<object>> GetOrdersAsync(Guid userId)
     {
@@ -104,18 +156,20 @@ public class OrderService : IOrderService
             x.Id,
             x.TotalPrice,
             x.Status,
-            x.CreatedAt
+            CreatedAt = AsUtc(x.CreatedAt)
         }).Cast<object>().ToList();
     }
 
     // =======================
     // ORDER DETAILS
     // =======================
-    public async Task<OrderResponse?> GetOrderByIdAsync(Guid orderId)
+    // With userId, only that user's order is returned (null otherwise),
+    // so customers can't read other people's orders. Admins pass null.
+    public async Task<OrderResponse?> GetOrderByIdAsync(Guid orderId, Guid? userId = null)
     {
         var order = await _orderRepository.GetOrderByIdAsync(orderId);
 
-        if (order == null)
+        if (order == null || (userId.HasValue && order.UserId != userId.Value))
             return null;
 
         return new OrderResponse
@@ -123,38 +177,38 @@ public class OrderService : IOrderService
             Id = order.Id,
             TotalPrice = order.TotalPrice,
             Status = order.Status,
-            CreatedAt = order.CreatedAt,
+            CreatedAt = AsUtc(order.CreatedAt),
 
             Items = order.OrderItems.Select(i => new OrderItemResponse
             {
+                ProductId = i.ProductId,
                 ProductName = i.ProductName,
                 Price = i.Price,
-                Quantity = i.Quantity
+                Quantity = i.Quantity,
+                ImageUrl = i.Product?.ImageUrl ?? string.Empty
             }).ToList()
         };
     }
 
     // =======================
-    // UPDATE STATUS (IMPORTANT FIX)
+    // UPDATE STATUS (ADMIN)
     // =======================
     public async Task UpdateOrderStatusAsync(Guid orderId, string status)
     {
-        var order = await _orderRepository.GetOrderByIdAsync(orderId);
+        var order = await _orderRepository.GetOrderByIdAsync(orderId)
+            ?? throw new NotFoundException("Order not found");
 
-        if (order == null)
-            throw new Exception("Order not found");
+        if (!AdminStatuses.Contains(status))
+            throw new BadRequestException("Invalid status");
 
-        var validStatuses = new[]
-        {
-            "Pending",
-            "Processing",
-            "Shipped",
-            "Delivered",
-            "Cancelled"
-        };
+        if (order.Status == status)
+            return;
 
-        if (!validStatuses.Contains(status))
-            throw new Exception("Invalid status");
+        if (order.Status == Cancelled)
+            throw new BadRequestException("A cancelled order can't be reopened");
+
+        if (status == Cancelled)
+            await RestockAsync(order);
 
         order.Status = status;
 
@@ -162,7 +216,7 @@ public class OrderService : IOrderService
     }
 
     // =======================
-    // ADMIN ORDERS (🔥 FIXED USER + ITEMS)
+    // ADMIN ORDERS
     // =======================
     public async Task<List<AdminOrderDto>> GetAllOrdersAsync()
     {
@@ -173,9 +227,8 @@ public class OrderService : IOrderService
             Id = o.Id,
             Status = o.Status,
             Total = o.TotalPrice,
-            CreatedAt = o.CreatedAt,
+            CreatedAt = AsUtc(o.CreatedAt),
 
-            // 🔥 FIX: SAFE USER HANDLING
             UserSnapshot = new UserSnapshotDto
             {
                 UserId = o.UserId,
@@ -185,7 +238,6 @@ public class OrderService : IOrderService
                 Email = o.User?.Email ?? ""
             },
 
-            // 🔥 FIX: SAFE ITEMS + IMAGE
             Items = o.OrderItems.Select(i => new OrderItemDto
             {
                 Name = i.ProductName,
@@ -199,32 +251,33 @@ public class OrderService : IOrderService
     // =======================
     // CANCEL ORDER
     // =======================
-    public async Task CancelOrderAsync(Guid orderId)
+    // Customers (userId set) may cancel only their own pending orders.
+    public async Task CancelOrderAsync(Guid orderId, Guid? userId = null)
     {
         var order = await _orderRepository.GetOrderByIdAsync(orderId);
 
-        if (order == null)
-            throw new Exception("Order not found");
+        if (order == null || (userId.HasValue && order.UserId != userId.Value))
+            throw new NotFoundException("Order not found");
 
-        if (order.Status != "Pending")
-            throw new Exception("Only pending orders can be cancelled");
+        if (order.Status != Pending)
+            throw new BadRequestException("Only pending orders can be cancelled");
 
-        foreach (var item in order.OrderItems)
-        {
-            var product = await _productRepository.GetByIdAsync(item.ProductId);
+        await RestockAsync(order);
 
-            if (product != null)
-            {
-                product.Stock += item.Quantity;
-            }
-        }
-
-        order.Status = "Cancelled";
+        order.Status = Cancelled;
 
         await _orderRepository.SaveChangesAsync();
     }
 
+    private async Task RestockAsync(Order order)
+    {
+        foreach (var item in order.OrderItems)
+        {
+            var product = item.Product
+                ?? await _productRepository.GetByIdAsync(item.ProductId);
 
-
-
+            if (product != null)
+                product.Stock += item.Quantity;
+        }
+    }
 }

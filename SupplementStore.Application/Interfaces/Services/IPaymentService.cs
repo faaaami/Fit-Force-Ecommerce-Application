@@ -1,4 +1,4 @@
-﻿using SupplementStore.Application.DTOs.Payment;
+using SupplementStore.Application.DTOs.Payment;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +9,7 @@ namespace SupplementStore.Application.Interfaces.Services
 {
     public interface IPaymentService
     {
-        Task<CreatePaymentResponse> CreateOrderAsync(Guid orderId);
+        Task<CreatePaymentResponse> CreateOrderAsync(Guid orderId, Guid userId);
         Task VerifyPaymentAsync(VerifyPaymentRequest request);
     }
 }

@@ -1,4 +1,5 @@
-﻿using SupplementStore.Application.Interfaces.Repositories;
+using SupplementStore.Application.Common.Exceptions;
+using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
 using SupplementStore.Domain.Entities;
 
@@ -63,13 +64,13 @@ public class WishlistService : IWishlistService
         .ToList();
     }
 
-    public async Task RemoveFromWishlistAsync(Guid wishlistId)
+    public async Task RemoveFromWishlistAsync(Guid userId, Guid wishlistId)
     {
         var item =
             await _wishlistRepository.GetByIdAsync(wishlistId);
 
-        if (item == null)
-            throw new Exception("Wishlist item not found");
+        if (item == null || item.UserId != userId)
+            throw new NotFoundException("Wishlist item not found");
 
         await _wishlistRepository.DeleteAsync(item);
         await _wishlistRepository.SaveChangesAsync();
