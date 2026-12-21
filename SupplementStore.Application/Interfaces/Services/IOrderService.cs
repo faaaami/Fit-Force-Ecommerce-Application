@@ -10,7 +10,8 @@ namespace SupplementStore.Application.Interfaces.Services
             Guid userId,
             Guid addressId,
             Guid? productId,
-            int quantity);
+            int quantity,
+            string? couponCode = null);
 
         Task<List<AdminOrderDto>> GetAllOrdersAsync();
 

@@ -27,6 +27,7 @@ public class AppDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<KnowledgeArticle> KnowledgeArticles { get; set; }
     public DbSet<Review> Reviews { get; set; }
+    public DbSet<Coupon> Coupons { get; set; }
 
 
 
@@ -48,6 +49,29 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Product>()
             .Property(p => p.AverageRating)
             .HasPrecision(3, 2);
+
+        // Coupons
+        modelBuilder.Entity<Coupon>(c =>
+        {
+            c.HasIndex(x => x.Code).IsUnique();
+            c.Property(x => x.Code).HasMaxLength(30);
+            c.Property(x => x.Description).HasMaxLength(200);
+            c.Property(x => x.DiscountType).HasMaxLength(20);
+            c.Property(x => x.Scope).HasMaxLength(20);
+            c.Property(x => x.DiscountValue).HasPrecision(18, 2);
+            c.Property(x => x.MaxDiscount).HasPrecision(18, 2);
+            c.Property(x => x.MinOrderAmount).HasPrecision(18, 2);
+            c.HasMany(x => x.Products).WithMany().UsingEntity(j => j.ToTable("CouponProducts"));
+            c.HasMany(x => x.Categories).WithMany().UsingEntity(j => j.ToTable("CouponCategories"));
+        });
+
+        modelBuilder.Entity<Order>(o =>
+        {
+            o.Property(x => x.Subtotal).HasPrecision(18, 2);
+            o.Property(x => x.DiscountAmount).HasPrecision(18, 2);
+            o.Property(x => x.CouponCode).HasMaxLength(30);
+            o.HasOne(x => x.Coupon).WithMany().HasForeignKey(x => x.CouponId).OnDelete(DeleteBehavior.SetNull);
+        });
 
         modelBuilder.Entity<User>()
             .HasMany(u => u.RefreshTokens)

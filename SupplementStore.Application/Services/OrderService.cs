@@ -1,4 +1,5 @@
-﻿using SupplementStore.Application.Common.Exceptions;
+using SupplementStore.Application.Common.Exceptions;
+using SupplementStore.Application.DTOs.Coupons;
 using SupplementStore.Application.DTOs.Orders;
 using SupplementStore.Application.Interfaces.Repositories;
 using SupplementStore.Application.Interfaces.Services;
@@ -24,13 +25,16 @@ public class OrderService : IOrderService
     private readonly ICartRepository _cartRepository;
     private readonly IProductRepository _productRepository;
     private readonly IAddressRepository _addressRepository;
+    private readonly ICouponService _couponService;
 
     public OrderService(
         IOrderRepository orderRepository,
         ICartRepository cartRepository,
         IProductRepository productRepository,
-        IAddressRepository addressRepository)
+        IAddressRepository addressRepository,
+        ICouponService couponService)
     {
+        _couponService = couponService;
         _orderRepository = orderRepository;
         _cartRepository = cartRepository;
         _productRepository = productRepository;
@@ -53,7 +57,8 @@ public class OrderService : IOrderService
         Guid userId,
         Guid addressId,
         Guid? productId,
-        int quantity)
+        int quantity,
+        string? couponCode = null)
     {
         var address = await _addressRepository.GetByIdAsync(addressId);
 
@@ -110,14 +115,38 @@ public class OrderService : IOrderService
             line.Product = product;
         }
 
+        var subtotal = lines.Sum(x => x.Product!.Price * x.Quantity);
+
         var order = new Order
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             AddressId = addressId,
-            TotalPrice = lines.Sum(x => x.Product!.Price * x.Quantity),
+            Subtotal = subtotal,
+            TotalPrice = subtotal,
             Status = Pending
         };
+
+        // The coupon is checked again here: it may have expired or been
+        // used up since the customer applied it.
+        if (!string.IsNullOrWhiteSpace(couponCode))
+        {
+            var quote = await _couponService.QuoteAsync(
+                userId,
+                couponCode,
+                lines.Select(x => new CouponLine
+                {
+                    ProductId = x.ProductId,
+                    CategoryId = x.Product!.CategoryId,
+                    Price = x.Product.Price,
+                    Quantity = x.Quantity
+                }).ToList());
+
+            order.CouponId = quote.Coupon.Id;
+            order.CouponCode = quote.Coupon.Code;
+            order.DiscountAmount = quote.Discount;
+            order.TotalPrice = subtotal - quote.Discount;
+        }
 
         await _orderRepository.AddOrderAsync(order);
 
@@ -175,6 +204,9 @@ public class OrderService : IOrderService
         return new OrderResponse
         {
             Id = order.Id,
+            Subtotal = order.Subtotal,
+            DiscountAmount = order.DiscountAmount,
+            CouponCode = order.CouponCode,
             TotalPrice = order.TotalPrice,
             Status = order.Status,
             CreatedAt = AsUtc(order.CreatedAt),
@@ -226,6 +258,9 @@ public class OrderService : IOrderService
         {
             Id = o.Id,
             Status = o.Status,
+            Subtotal = o.Subtotal,
+            Discount = o.DiscountAmount,
+            CouponCode = o.CouponCode,
             Total = o.TotalPrice,
             CreatedAt = AsUtc(o.CreatedAt),
 

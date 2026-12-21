@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,6 +10,9 @@ namespace SupplementStore.Application.DTOs.Orders
     {
         public Guid Id { get; set; }
 
+        public decimal Subtotal { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public string? CouponCode { get; set; }
         public decimal TotalPrice { get; set; }
 
         public string Status { get; set; } = string.Empty;

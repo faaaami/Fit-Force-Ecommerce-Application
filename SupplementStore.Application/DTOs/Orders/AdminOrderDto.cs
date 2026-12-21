@@ -1,4 +1,4 @@
-﻿namespace SupplementStore.Application.DTOs.Orders;
+namespace SupplementStore.Application.DTOs.Orders;
 
 public class AdminOrderDto
 {
@@ -6,6 +6,9 @@ public class AdminOrderDto
 
     public string Status { get; set; } = string.Empty;
 
+    public decimal Subtotal { get; set; }
+    public decimal Discount { get; set; }
+    public string? CouponCode { get; set; }
     public decimal Total { get; set; }
 
     public DateTime CreatedAt { get; set; }

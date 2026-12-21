@@ -34,7 +34,8 @@ public class OrderController : ControllerBase
                 GetUserId(),
                 request.AddressId,
                 request.ProductId,
-                request.Quantity);
+                request.Quantity,
+                request.CouponCode);
 
         return Ok(new ApiResponse<object>
         {
