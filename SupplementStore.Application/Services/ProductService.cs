@@ -1,7 +1,7 @@
 ﻿using SupplementStore.Application.Common.Exceptions;
 using SupplementStore.Application.DTOs.Products;
-using SupplementStore.Application.Interfaces.Repositories;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Repositories;
+using SupplementStore.Application.Interface.Service;
 using SupplementStore.Domain.Entities;
 
 namespace SupplementStore.Application.Services;

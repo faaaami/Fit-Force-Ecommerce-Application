@@ -1,4 +1,4 @@
-﻿using SupplementStore.Application.Interfaces.Services;
+﻿using SupplementStore.Application.Interface.Service;
 using System;
 using System.Collections.Generic;
 using System.Linq;

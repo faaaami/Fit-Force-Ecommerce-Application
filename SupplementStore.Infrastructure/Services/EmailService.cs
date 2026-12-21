@@ -2,7 +2,7 @@
 using MimeKit;
 using Microsoft.Extensions.Options;
 using SupplementStore.Application.DTOs.Email;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Service;
 
 namespace SupplementStore.Infrastructure.Services;
 

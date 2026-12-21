@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using SupplementStore.Application.Common.Responses;
 using SupplementStore.Application.DTOs.Addresses;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Service;
 
 namespace SupplementStore.API.Controllers;
 

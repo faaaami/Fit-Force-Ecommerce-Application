@@ -1,4 +1,4 @@
-﻿using SupplementStore.Application.Interfaces.Repositories;
+﻿using SupplementStore.Application.Interface.Repositories;
 
 namespace SupplementStore.Application.AI;
 

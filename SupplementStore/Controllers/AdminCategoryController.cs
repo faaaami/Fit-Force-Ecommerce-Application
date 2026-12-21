@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
 using SupplementStore.Application.DTOs.Categories;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Service;
 
 namespace SupplementStore.API.Controllers;
 

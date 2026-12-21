@@ -1,8 +1,8 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Razorpay.Api;
 using SupplementStore.Application.DTOs.Payment;
-using SupplementStore.Application.Interfaces.Repositories;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Repositories;
+using SupplementStore.Application.Interface.Service;
 using System.Security.Cryptography;
 using System.Text;
 

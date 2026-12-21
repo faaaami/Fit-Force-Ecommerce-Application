@@ -1,6 +1,6 @@
 ﻿using System.Net.Http.Json;
 using SupplementStore.Application.DTOs.Ollama;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Service;
 
 namespace SupplementStore.Infrastructure.Services;
 

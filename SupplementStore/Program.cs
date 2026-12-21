@@ -6,12 +6,9 @@ using Microsoft.OpenApi.Models;
 using SupplementStore.API.Extensions;
 using SupplementStore.Application.DependencyInjection;
 using SupplementStore.Application.DTOs.Email;
-using SupplementStore.Application.Interfaces.Repositories;
-using SupplementStore.Application.Interfaces.Services;
-using SupplementStore.Application.Services;
+using SupplementStore.Application.Interface.Service;
 using SupplementStore.Application.Validators;
 using SupplementStore.Infrastructure.DependencyInjection;
-using SupplementStore.Infrastructure.Repositories;
 using SupplementStore.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using SupplementStore.Infrastructure.Persistence;
@@ -94,24 +91,17 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddApplication();
 
-builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IAdminService, AdminService>();
-builder.Services.AddScoped<IDashboardService, DashboardService>();
-
-builder.Services.AddScoped<IKnowledgeService, KnowledgeService>();
-
 #endregion
 
 #region ================= INFRASTRUCTURE =================
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// External AI service (Ollama) adapter
 builder.Services.AddHttpClient<IAiService, OllamaService>(client =>
 {
     client.BaseAddress = new Uri("http://host.docker.internal:11434");
 });
-
-builder.Services.AddScoped<IKnowledgeArticleRepository, KnowledgeArticleRepository>();
 
 #endregion
 
@@ -148,8 +138,6 @@ builder.Services.AddAuthorization();
 
 builder.Services.Configure<EmailSettings>(
     builder.Configuration.GetSection("EmailSettings"));
-
-builder.Services.AddScoped<IEmailService, EmailService>();
 
 #endregion
 

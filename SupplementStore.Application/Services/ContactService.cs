@@ -1,6 +1,6 @@
 ﻿using SupplementStore.Application.DTOs.ContactForm;
-using SupplementStore.Application.Interfaces.Repositories;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Repositories;
+using SupplementStore.Application.Interface.Service;
 using SupplementStore.Domain.Entities;
 using System;
 using System.Collections.Generic;

@@ -1,9 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using SupplementStore.Application.Interfaces.Repositories;
-using SupplementStore.Application.Interfaces.Services;
-using SupplementStore.Application.Services;
+using SupplementStore.Application.Interface.Repositories;
+using SupplementStore.Application.Interface.Service;
 using SupplementStore.Infrastructure.Persistence;
 using SupplementStore.Infrastructure.Repositories;
 using SupplementStore.Infrastructure.Services;
@@ -18,16 +17,11 @@ public static class DependencyInjection
     {
         services.AddDbContext<AppDbContext>(options =>
             options.UseSqlServer(
-                configuration.GetConnectionString(
-                    "DefaultConnection")));
+                configuration.GetConnectionString("DefaultConnection")));
 
+        // Repositories (persistence adapters)
         services.AddScoped<IUserRepository, UserRepository>();
-
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-
-        services.AddScoped<IPasswordHasher, PasswordHasher>();
-
-        services.AddScoped<IJwtService, JwtService>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IKnowledgeArticleRepository, KnowledgeArticleRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
@@ -37,7 +31,11 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IAddressRepository, AddressRepository>();
         services.AddScoped<IContactRepository, ContactRepository>();
-        services.AddScoped<IContactService, ContactService>();
+
+        // External/infrastructure services
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddScoped<IJwtService, JwtService>();
+        services.AddScoped<IEmailService, EmailService>();
 
         return services;
     }

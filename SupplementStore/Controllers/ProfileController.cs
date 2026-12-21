@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SupplementStore.Application.Common.Responses;
 using SupplementStore.Application.DTOs.Profile;
-using SupplementStore.Application.Interfaces.Services;
+using SupplementStore.Application.Interface.Service;
 using System.Security.Claims;
 
 namespace SupplementStore.API.Controllers;

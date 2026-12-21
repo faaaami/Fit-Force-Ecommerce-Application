@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SupplementStore.Application.DTOs.Admin;
-using SupplementStore.Application.Interfaces.Repositories;
+using SupplementStore.Application.Interface.Repositories;
 using SupplementStore.Domain.Entities;
 using SupplementStore.Infrastructure.Persistence;
 
