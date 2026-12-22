@@ -422,7 +422,7 @@ namespace SupplementStore.Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal>("Subtotal")
                         .HasPrecision(18, 2)
@@ -445,6 +445,8 @@ namespace SupplementStore.Infrastructure.Migrations
                     b.HasIndex("CouponId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("Orders");
                 });

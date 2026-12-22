@@ -116,6 +116,10 @@ public class AppDbContext : DbContext
             e.Property(x => x.SentBy).HasMaxLength(200);
         });
 
+        // Admin queues filter by status and list newest first.
+        modelBuilder.Entity<Order>()
+            .HasIndex(o => new { o.Status, o.CreatedAt });
+
         // Order -> Address
         modelBuilder.Entity<Order>()
             .HasOne(o => o.Address)
